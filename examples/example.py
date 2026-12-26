@@ -74,6 +74,26 @@ def example_custom_token():
     db.cleanup()
 
 
+def example_history_and_tags():
+    """部分克隆 + 历史读取 + 标签 (0.2.0)"""
+    with make_database(
+        "https://github.com/user/data-repo.git",
+        "data",
+        partial=True,
+        tag_prefix="app/",
+    ) as db:
+        old = db.read_at("HEAD~1", "stats.json")
+        db.export("HEAD~1", "/tmp/snapshot")
+        for entry in db.log(n=10, paths=["stats.json"]):
+            print(entry.sha[:8], entry.date, entry.subject)
+
+        with db.open("stats.json") as f:
+            f.write_bytes(old or b"{}")
+        sha = db.commit("[fix] 回滚 stats.json")
+        db.tag("app/rollback", sha or "HEAD")
+        print("推送后:", db.final_sha(sha), db.push())
+
+
 if __name__ == "__main__":
     print("请根据实际仓库地址修改示例代码后运行")
     print()
@@ -82,5 +102,8 @@ if __name__ == "__main__":
     print("  db.open(path) -> DataFile (支持 with 语句)")
     print("  db.push() / db.pull()")
     print("  db.set_commit_msg(MsgType.FEAT, '消息')")
+    print("  make_database(url, branch, partial=True, tag_prefix='app/')")
+    print("  db.read_at(rev, path) / db.export(rev, dest) / db.log(n, paths)")
+    print("  db.tag(name) / db.tags(prefix) / db.commit() / db.final_sha(sha)")
     print()
     print("GitHub Actions 中只需设置 GITHUB_TOKEN 环境变量即可自动认证")

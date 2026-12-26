@@ -56,6 +56,57 @@ db.push()
 db.cleanup()
 ```
 
+## 部分克隆与历史读取
+
+默认 `--depth 1` 浅克隆, 只能看到最新一个提交。传入 `partial=True` 改为 `--filter=blob:none` 部分克隆单个分支: 保留完整提交历史, 文件内容在读取时才下载, 适合历史很长、文件很大的数据仓库。
+
+```python
+with make_database("https://github.com/user/repo.git", "data", partial=True) as db:
+    db.head()                               # 当前提交 sha, 空分支为 None
+    db.read_at("HEAD~3", "config.json")     # 旧版本文件的 bytes, 不存在为 None
+    db.ls_files("HEAD~3")                   # 旧版本的全部文件路径 (不下载内容)
+    db.export("HEAD~3", "/tmp/snapshot")    # 把旧版本整棵目录树写到目录
+    for e in db.log(n=20, paths=["config.json"]):
+        print(e.sha[:8], e.date, e.author, e.subject, e.files)
+```
+
+`log()` 返回 `LogEntry` 列表 (最新在前), 字段为 `sha` / `date` (ISO 8601) / `subject` / `author` / `files`。传入 `paths` 时只返回改动了这些路径的提交, `files` 也只含匹配的路径。
+
+## 标签
+
+传入 `tag_prefix` 后, 只拉取该前缀下的标签, 仓库里其他程序的标签既不拉取也不推送。`push()` (以及退出 `with` 时的自动推送) 会推送本次会话新建的、以 `tag_prefix` 开头的标签。不传 `tag_prefix` (默认 `None`) 时不产生任何标签流量, 与 0.1.0 一致。
+
+```python
+with make_database("https://github.com/user/repo.git", "data",
+                   partial=True, tag_prefix="app/") as db:
+    db.tags("app/good/")        # 前缀下的标签, 创建时间最新在前
+    db.tag("app/good/2026-01-01")  # 在 HEAD 上创建附注标签, 退出时推送
+```
+
+- 标签推送失败不会抛出异常, 原因记录在 `db.warnings` 中
+- 如果标签指向的本地提交在推送时被 rebase 改写, 标签会自动移到改写后的提交上
+
+## 本地提交与推送结果
+
+`push()` 返回推送后远程分支的 HEAD sha, 没有推送任何提交时返回 `None` (0.1.0 总是返回 `None`, 原来不使用返回值的代码不受影响)。
+
+普通模式下 push 冲突会 `pull --rebase` 后重试, 本地提交的 sha 会因此改变。用 `commit()` 先提交到本地拿到 sha, 推送后用 `final_sha()` 查改写后的 sha:
+
+```python
+db = make_database("https://github.com/user/repo.git", "data", partial=True)
+db.pull()
+with open(os.path.join(db.repo_dir, "result.json"), "w") as f:   # 也可以直接写 repo_dir
+    f.write("{}")
+sha = db.commit("[feat] 写入结果")   # 没有变更时返回 None
+pushed = db.push()                   # 远程 HEAD
+db.final_sha(sha)                    # sha 被 rebase 改写后的新 sha
+db.cleanup()
+```
+
+- `prefer_local=True`: 重试时使用 `pull --rebase -X theirs`, 两边改了同一处时以本地提交为准; rebase 仍失败则中止并抛出 `RuntimeError`
+- `create=False`: 远程分支不存在时抛出 `BranchNotFoundError`, 而不是创建孤立分支
+- 退出 `with` 时, 除了 `open()` 的修改, `commit()` 产生的本地提交和新标签也会自动推送; 直接写入 `repo_dir` 但没有 `commit()` 的修改需要手动调用 `push()`
+
 ## GitHub Actions
 
 在 workflow 中设置 `GITHUB_TOKEN` 环境变量, 库会自动检测并注入认证信息:
@@ -118,7 +169,7 @@ db = make_database(
 
 ## API
 
-### `make_database(repo_url, branch, *, only, work_dir, token, git_user, git_email)`
+### `make_database(repo_url, branch, *, only, work_dir, token, git_user, git_email, partial, tag_prefix, create, prefer_local, tmp_root)`
 
 创建数据库实例。
 
@@ -131,14 +182,32 @@ db = make_database(
 | `token` | `str \| None` | `None` | 认证 token, `None` 自动读取 `GITHUB_TOKEN` |
 | `git_user` | `str` | `"HX-Git-DB"` | git 提交用户名 |
 | `git_email` | `str` | `"hx-git-db@noreply"` | git 提交邮箱 |
+| `partial` | `bool` | `False` | `--filter=blob:none` 部分克隆, 保留完整历史 |
+| `tag_prefix` | `str \| None` | `None` | 同步的标签前缀, `None` 不同步标签 |
+| `create` | `bool` | `True` | 远程分支不存在时创建孤立分支, `False` 则抛出 `BranchNotFoundError` |
+| `prefer_local` | `bool` | `False` | 冲突重试使用 `pull --rebase -X theirs` |
+| `tmp_root` | `str \| None` | `None` | 临时目录 (权限 700) 的父目录, 如 `$XDG_RUNTIME_DIR`, 仍会自动清理 |
 
 ### `DataBase`
 
 | 方法 | 说明 |
 |------|------|
 | `pull()` | 拉取远程数据(首次自动 clone) |
-| `push(commit_msg=None)` | 提交并推送变更 |
+| `push(commit_msg=None) -> str \| None` | 提交并推送变更, 返回远程 HEAD sha |
+| `commit(commit_msg=None) -> str \| None` | 只提交到本地, 返回新提交 sha |
 | `open(path) -> DataFile` | 打开数据文件 |
+| `head() -> str \| None` | 当前 HEAD sha |
+| `rev_parse(rev) -> str \| None` | 解析为提交 sha |
+| `read_at(rev, path) -> bytes \| None` | 读取旧版本文件 |
+| `ls_files(rev="HEAD") -> list[str]` | 旧版本的文件路径 |
+| `export(rev, dest)` | 导出旧版本整棵目录树 |
+| `log(n=50, paths=None, *, rev="HEAD") -> list[LogEntry]` | 提交历史 |
+| `tag(name, rev="HEAD", *, message=None, date=None)` | 创建附注标签 |
+| `tags(prefix="") -> list[str]` | 本地标签, 最新在前 |
+| `tags_by_commit(prefix="") -> dict[str, list[str]]` | 提交 sha -> 标签名 |
+| `final_sha(sha) -> str \| None` | 本地提交推送后的 sha |
+| `git(*args) -> str` | 在本地仓库执行任意 git 命令 |
+| `repo_dir` / `warnings` / `renamed` | 本地仓库目录 / 不致命的问题 / 被改写的提交 |
 | `set_commit_msg(MsgType, msg)` | 设置提交消息, 如 `[feat] xxx` |
 | `set_raw_commit_msg(msg)` | 设置原始提交消息 |
 | `cleanup()` | 清理临时目录 |
