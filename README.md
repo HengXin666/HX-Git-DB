@@ -103,7 +103,7 @@ db.final_sha(sha)                    # sha 被 rebase 改写后的新 sha
 db.cleanup()
 ```
 
-- `prefer_local=True`: 重试时使用 `pull --rebase -X theirs`, 两边改了同一处时以本地提交为准; rebase 仍失败则中止并抛出 `RuntimeError`
+- `prefer_local=True` (默认, 0.2.0 起): 重试时使用 `pull --rebase -X theirs`, 两边改了同一处时以本地提交为准; rebase 仍失败则中止并抛出 `RuntimeError`. 0.1.0 的做法是 reset 到远端, 本地改动会丢
 - `create=False`: 远程分支不存在时抛出 `BranchNotFoundError`, 而不是创建孤立分支
 - 退出 `with` 时, 除了 `open()` 的修改, `commit()` 产生的本地提交和新标签也会自动推送; 直接写入 `repo_dir` 但没有 `commit()` 的修改需要手动调用 `push()`
 
@@ -185,7 +185,7 @@ db = make_database(
 | `partial` | `bool` | `False` | `--filter=blob:none` 部分克隆, 保留完整历史 |
 | `tag_prefix` | `str \| None` | `None` | 同步的标签前缀, `None` 不同步标签 |
 | `create` | `bool` | `True` | 远程分支不存在时创建孤立分支, `False` 则抛出 `BranchNotFoundError` |
-| `prefer_local` | `bool` | `False` | 冲突重试使用 `pull --rebase -X theirs` |
+| `prefer_local` | `bool` | `True` | 冲突重试使用 `pull --rebase -X theirs`, 本地提交优先; 设 False 时冲突会 reset 到远端, 丢掉本地改动 (0.1.0 的行为) |
 | `tmp_root` | `str \| None` | `None` | 临时目录 (权限 700) 的父目录, 如 `$XDG_RUNTIME_DIR`, 仍会自动清理 |
 
 ### `DataBase`

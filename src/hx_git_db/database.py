@@ -59,7 +59,7 @@ class DataBase(HistoryMixin, TagsMixin, SyncMixin):
         partial: bool = False,
         tag_prefix: str | None = None,
         create: bool = True,
-        prefer_local: bool = False,
+        prefer_local: bool = True,
         tmp_root: str | None = None,
     ) -> None:
         """

@@ -28,7 +28,7 @@ def make_database(
     partial: bool = False,
     tag_prefix: str | None = None,
     create: bool = True,
-    prefer_local: bool = False,
+    prefer_local: bool = True,
     tmp_root: str | None = None,
 ) -> DataBase:
     """创建数据库实例
