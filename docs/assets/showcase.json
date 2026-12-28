@@ -1,0 +1,176 @@
+{
+  "repo": "HengXin666/HX-Git-DB",
+  "identity": {
+    "verb": "把一格格数据文件推进 Git 分支, 当成数据库来存",
+    "pose_key": "push-data-drawers-onto-commit-chain",
+    "motif": "blocks",
+    "layout": "sticker",
+    "why": "存储类库: 背景是一格格落下的提交方块, 主色取 Git 的品牌橙, 看板娘把装着 JSON 的抽屉推上提交链"
+  },
+  "palette": {
+    "bg": "#130d0b",
+    "card": "#1e1613",
+    "line": "#3a2a24",
+    "fg": "#f7efeb",
+    "mute": "#b8a59c",
+    "a1": "#f05032",
+    "a2": "#2dd4bf",
+    "a3": "#bc8cff"
+  },
+  "sticker": "docs/assets/art/sticker.png",
+  "hero": {
+    "layout": "sticker",
+    "motif": "blocks",
+    "sticker": "docs/assets/art/hero-sticker.png",
+    "kicker": "GIT · AS · A · DATABASE",
+    "title": "HX-Git-DB",
+    "tagline": "把一个 Git 分支当成轻量数据库",
+    "slogan": "with 里读写 · 退出自动提交 · 冲突自动重试",
+    "chips": [
+      "v0.2.0",
+      "Python ≥ 3.12",
+      "零依赖 · 只要 git",
+      "GitHub Actions"
+    ]
+  },
+  "features": {
+    "label": "HX-Git-DB 特性",
+    "cols": 2,
+    "items": [
+      {
+        "icon": "box",
+        "title": "with 块就是一次提交",
+        "sub": "make_database · db.open",
+        "points": [
+          "退出 with 自动 commit, push, 清理临时目录",
+          "块里抛异常就不推送, 不留脏数据"
+        ]
+      },
+      {
+        "icon": "layers",
+        "title": "两种模式",
+        "sub": "only=True · 普通模式",
+        "points": [
+          "only: 分支永远一个提交, 每次 push -f",
+          "普通: 冲突时 pull --rebase, 最多重试 3 次"
+        ]
+      },
+      {
+        "icon": "search",
+        "title": "按需读历史",
+        "sub": "partial=True · --filter=blob:none",
+        "points": [
+          "read_at, ls_files, export 读旧版本",
+          "log() 按路径过滤提交, 内容用到才下载"
+        ]
+      },
+      {
+        "icon": "link",
+        "title": "标签与改写追踪",
+        "sub": "tag_prefix · final_sha",
+        "points": [
+          "只拉取, 推送自己前缀下的标签",
+          "rebase 改写后用 final_sha 查新 sha"
+        ]
+      }
+    ]
+  },
+  "flow": {
+    "label": "一次 with 块里发生的事: 克隆, 读写数据文件, 提交, 推送, 清理",
+    "style": "pipeline",
+    "nodes": [
+      {
+        "title": "make_database",
+        "sub": "clone --depth 1 / blob:none"
+      },
+      {
+        "title": "db.open(path)",
+        "sub": "read_json · write_json"
+      },
+      {
+        "title": "退出 with",
+        "sub": "commit [feat] ..."
+      },
+      {
+        "title": "push",
+        "sub": "冲突则 rebase 重试"
+      },
+      {
+        "title": "cleanup",
+        "sub": "删掉临时目录"
+      }
+    ]
+  },
+  "terminal": {
+    "label": "examples/local_demo.py 在本地裸仓库上的真实输出: 写三次, 再按历史读回",
+    "title": "HX-Git-DB · examples/local_demo.py",
+    "columns": 2,
+    "blocks": [
+      {
+        "cmd": "cat examples/local_demo.py",
+        "out": [
+          "import json",
+          "import subprocess",
+          "import tempfile",
+          "",
+          "from hx_git_db import make_database",
+          "",
+          "URL = \"file://\" + tempfile.mkdtemp() + \"/data.git\"",
+          "subprocess.run([\"git\", \"init\", \"-q\", \"--bare\", URL[7:]], check=True)",
+          "",
+          "for _ in range(3):",
+          "    with make_database(URL, \"data\") as db:",
+          "        with db.open(\"stats.json\") as f:",
+          "            d = f.read_json() if f.read() else {}",
+          "            d[\"count\"] = d.get(\"count\", 0) + 1",
+          "            f.write_json(d)",
+          "        db.set_raw_commit_msg(f\"[feat] count={d['count']}\")",
+          "",
+          "with make_database(URL, \"data\", partial=True) as db:",
+          "    for e in db.log(n=3):",
+          "        print(e.sha[:7], e.subject, e.files)",
+          "    print(\"HEAD~2:\", json.loads(db.read_at(\"HEAD~2\", \"stats.json\")))"
+        ]
+      },
+      {
+        "cmd": "python3 examples/local_demo.py",
+        "out": [
+          "1368c95 [feat] count=3 ['stats.json']",
+          "e497322 [feat] count=2 ['stats.json']",
+          "be11ecb [feat] count=1 ['stats.json']",
+          "HEAD~2: {'count': 1}"
+        ]
+      }
+    ]
+  },
+  "metrics_label": "HX-Git-DB 的几个数",
+  "metrics": [
+    {
+      "value": "0",
+      "label": "个运行时依赖, 只要系统 git"
+    },
+    {
+      "value": "17",
+      "label": "个单元测试"
+    },
+    {
+      "value": "3 次",
+      "label": "push 冲突自动重试"
+    },
+    {
+      "value": "120 s",
+      "label": "每条 git 命令的超时"
+    }
+  ],
+  "metrics_sticker": false,
+  "stats": {
+    "exclude": [
+      "docs/assets/*"
+    ],
+    "sticker": "docs/assets/art/sticker.png",
+    "labels": {
+      "title": "HX-Git-DB 进展",
+      "chart": "净代码行 (折线) 与提交 (柱), 时间轴从第一次提交到今天"
+    }
+  }
+}
