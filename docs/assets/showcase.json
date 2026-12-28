@@ -31,7 +31,8 @@
       "Python ≥ 3.12",
       "零依赖 · 只要 git",
       "GitHub Actions"
-    ]
+    ],
+    "motif_opacity": 0.26
   },
   "features": {
     "label": "HX-Git-DB 特性",
@@ -81,7 +82,7 @@
     "nodes": [
       {
         "title": "make_database",
-        "sub": "clone --depth 1 / blob:none"
+        "sub": "浅克隆或部分克隆"
       },
       {
         "title": "db.open(path)",
@@ -110,34 +111,36 @@
         "cmd": "cat examples/local_demo.py",
         "out": [
           "import json",
-          "import subprocess",
+          "import os",
           "import tempfile",
           "",
           "from hx_git_db import make_database",
           "",
-          "URL = \"file://\" + tempfile.mkdtemp() + \"/data.git\"",
-          "subprocess.run([\"git\", \"init\", \"-q\", \"--bare\", URL[7:]], check=True)",
+          "bare = tempfile.mkdtemp() + \"/data.git\"",
+          "os.system(f\"git init -q --bare {bare}\")",
+          "URL = \"file://\" + bare",
           "",
           "for _ in range(3):",
           "    with make_database(URL, \"data\") as db:",
           "        with db.open(\"stats.json\") as f:",
           "            d = f.read_json() if f.read() else {}",
-          "            d[\"count\"] = d.get(\"count\", 0) + 1",
+          "            d[\"count\"] = n = d.get(\"count\", 0) + 1",
           "            f.write_json(d)",
-          "        db.set_raw_commit_msg(f\"[feat] count={d['count']}\")",
+          "        db.set_raw_commit_msg(f\"[feat] count={n}\")",
           "",
           "with make_database(URL, \"data\", partial=True) as db:",
           "    for e in db.log(n=3):",
           "        print(e.sha[:7], e.subject, e.files)",
-          "    print(\"HEAD~2:\", json.loads(db.read_at(\"HEAD~2\", \"stats.json\")))"
+          "    old = db.read_at(\"HEAD~2\", \"stats.json\")",
+          "    print(\"HEAD~2:\", json.loads(old))"
         ]
       },
       {
         "cmd": "python3 examples/local_demo.py",
         "out": [
-          "1368c95 [feat] count=3 ['stats.json']",
-          "e497322 [feat] count=2 ['stats.json']",
-          "be11ecb [feat] count=1 ['stats.json']",
+          "910ae89 [feat] count=3 ['stats.json']",
+          "a1fe821 [feat] count=2 ['stats.json']",
+          "d27a09b [feat] count=1 ['stats.json']",
           "HEAD~2: {'count': 1}"
         ]
       }
