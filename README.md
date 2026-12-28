@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-0-bc8cff?style=flat-square" alt="零依赖">
   <img src="https://img.shields.io/badge/%E5%8F%AA%E8%A6%81-git-F05032?style=flat-square&logo=git&logoColor=white" alt="只要系统 git">
   <img src="https://img.shields.io/badge/typed-py.typed-3776AB?style=flat-square" alt="带类型标注">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-bc8cff?style=flat-square" alt="MIT 许可证"></a>
 </p>
 
 <p align="center"><b>不开数据库服务, 一个 Git 分支就是你的持久化存储</b><br>with 里读写 JSON 与文本 · 退出自动 commit + push · 冲突自动 rebase 重试 · 历史随时读回</p>
@@ -340,7 +341,7 @@ python3 examples/local_demo.py                # README 终端卡的输出
 
 ## 许可
 
-MIT (`pyproject.toml` 声明)。仓库暂未附带许可证文件 (LICENSE)。
+[MIT](LICENSE), 与 `pyproject.toml` 的声明一致。
 
 <p align="center">
   <img src="docs/assets/art/sticker.png" width="96" alt="看板娘举着放大镜, 看一摞提交方块里的旧版本">
